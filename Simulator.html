@@ -1,0 +1,1761 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>I-DPM / I-DPCM CYBERACTUATOR — K-PEL Runtime V2.0 (Physical Execution 3.0)</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg-main: #070b14;
+    --bg-card: #0c1220;
+    --bg-elevated: #11192c;
+    --border-subtle: #1e293b;
+    --cyan: #00e5ff;
+    --emerald: #10b981;
+    --amber: #f59e0b;
+    --violet: #a855f7;
+    --rose: #f43f5e;
+  }
+
+  * {
+    box-sizing: border-box;
+  }
+
+  body {
+    background-color: var(--bg-main);
+    color: #f1f5f9;
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+    background-image:
+      radial-gradient(circle at 15% 12%, rgba(0, 229, 255, 0.055) 0%, transparent 42%),
+      radial-gradient(circle at 85% 88%, rgba(168, 85, 247, 0.05) 0%, transparent 42%),
+      linear-gradient(to right, rgba(30, 41, 59, 0.22) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(30, 41, 59, 0.22) 1px, transparent 1px);
+    background-size: 100% 100%, 100% 100%, 32px 32px, 32px 32px;
+  }
+
+  .font-mono-tech {
+    font-family: 'JetBrains Mono', monospace;
+  }
+
+  .card-panel {
+    background: var(--bg-card);
+    border: 1px solid var(--border-subtle);
+    border-radius: 14px;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+  }
+
+  /* Custom Range Sliders */
+  input[type="range"] {
+    -webkit-appearance: none;
+    width: 100%;
+    height: 6px;
+    background: #060911;
+    border: 1px solid #1e293b;
+    border-radius: 999px;
+    outline: none;
+    cursor: pointer;
+  }
+
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: var(--cyan);
+    box-shadow: 0 0 10px rgba(0, 229, 255, 0.65);
+    cursor: pointer;
+    transition: transform 0.15s ease;
+  }
+
+  input[type="range"]::-webkit-slider-thumb:hover {
+    transform: scale(1.15);
+  }
+
+  input[type="range"].guard-range::-webkit-slider-thumb {
+    background: var(--violet);
+    box-shadow: 0 0 10px rgba(168, 85, 247, 0.7);
+  }
+
+  /* Hide cursor over visualization canvas during Director Mode */
+  canvas.director-hide-cursor {
+    cursor: none !important;
+  }
+
+  /* Scrollbar styling for log console */
+  .log-scroll::-webkit-scrollbar {
+    width: 6px;
+  }
+  .log-scroll::-webkit-scrollbar-track {
+    background: #060911;
+    border-radius: 6px;
+  }
+  .log-scroll::-webkit-scrollbar-thumb {
+    background: #1e293b;
+    border-radius: 6px;
+  }
+  .log-scroll::-webkit-scrollbar-thumb:hover {
+    background: #334155;
+  }
+
+  @keyframes pulseRec {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.35; }
+  }
+  .rec-blink {
+    animation: pulseRec 1.1s infinite ease-in-out;
+  }
+</style>
+</head>
+<body class="flex flex-col justify-between">
+
+<!-- TOP HEADER HUD -->
+<header class="sticky top-0 z-40 bg-[#070b14]/95 backdrop-blur-md border-b border-slate-800 px-4 py-3">
+  <div class="max-w-[1640px] mx-auto flex flex-wrap items-center justify-between gap-3">
+    <!-- Brand -->
+    <div class="flex items-center gap-3">
+      <div class="w-10 h-10 rounded-xl bg-cyan-500/15 border border-cyan-400/70 flex items-center justify-center shadow-[0_0_18px_rgba(0,229,255,0.22)] shrink-0">
+        <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="#00e5ff" stroke-width="2">
+          <polygon points="12 2 21 7 21 17 12 22 3 17 3 7 12 2"></polygon>
+          <polygon points="12 7 17 10 17 14 12 17 7 14 7 10 12 7" stroke="#10b981" stroke-width="1.5"></polygon>
+        </svg>
+      </div>
+      <div>
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="font-mono-tech font-bold text-sm sm:text-base tracking-wide text-slate-100">
+            I-DPM / I-DPCM CYBERACTUATOR
+          </span>
+          <span class="font-mono-tech text-[11px] font-semibold px-2 py-0.5 rounded bg-cyan-500/15 text-cyan-300 border border-cyan-500/40">
+            K-PEL RUNTIME V2.0
+          </span>
+        </div>
+        <p class="text-xs text-slate-400" data-i18n="headerSub">
+          Physical Execution 3.0 • Саморождение и эволюция приложений внутри Domain Guardrail
+        </p>
+      </div>
+    </div>
+
+    <!-- Dual-Mode & Export Toolbar -->
+    <div class="flex flex-wrap items-center gap-2">
+      <!-- Sandbox Mode Button -->
+      <button id="btnModeSandbox" onclick="switchToSandbox()"
+        class="px-3 py-2 rounded-lg text-xs font-semibold border transition flex items-center gap-1.5 bg-cyan-500/15 border-cyan-400 text-cyan-200 shadow-[0_0_12px_rgba(0,229,255,0.15)]">
+        <span>🎛️</span>
+        <span data-i18n="modeSandbox">Песочница (Sandbox)</span>
+      </button>
+
+      <!-- Director Mode 30s Auto-Cinema Button -->
+      <button id="btnModeDirector" onclick="startDirectorMode(false)"
+        class="px-3 py-2 rounded-lg text-xs font-bold border transition flex items-center gap-1.5 bg-gradient-to-r from-violet-600/30 to-cyan-600/30 border-violet-400/70 text-white hover:border-cyan-300 shadow-[0_0_15px_rgba(168,85,247,0.22)]">
+        <span id="directorIcon">▶</span>
+        <span id="directorBtnText" data-i18n="modeDirector">Авто-Кино 30 сек</span>
+      </button>
+
+      <!-- Direct .webm Export Button -->
+      <button id="btnExportVideo" onclick="startDirectorMode(true)"
+        class="px-3 py-2 rounded-lg text-xs font-semibold border transition flex items-center gap-1.5 bg-rose-500/15 border-rose-500/50 text-rose-200 hover:bg-rose-500/25 hover:border-rose-400">
+        <span id="recDot" class="w-2 h-2 rounded-full bg-rose-500"></span>
+        <span id="exportBtnText" data-i18n="btnExport">Экспорт видео 30с (.webm)</span>
+      </button>
+
+      <!-- Architect's Guide Modal Button -->
+      <button onclick="toggleGuideModal(true)"
+        class="px-3 py-2 rounded-lg text-xs font-semibold border border-slate-700 bg-slate-800/80 text-slate-200 hover:border-cyan-400/60 transition flex items-center gap-1.5">
+        <span>📖</span>
+        <span data-i18n="btnGuide">Инструкция архитектора</span>
+      </button>
+
+      <!-- RU / EN Switch -->
+      <div class="flex bg-[#0c1220] border border-slate-700 rounded-lg p-0.5 ml-1">
+        <button id="langRu" onclick="setLanguage('ru')"
+          class="font-mono-tech text-xs font-bold px-2.5 py-1.5 rounded-md bg-cyan-400 text-slate-950 transition">
+          RU
+        </button>
+        <button id="langEn" onclick="setLanguage('en')"
+          class="font-mono-tech text-xs font-bold px-2.5 py-1.5 rounded-md text-slate-400 hover:text-white transition">
+          EN
+        </button>
+      </div>
+    </div>
+  </div>
+</header>
+
+<!-- NOTIFICATION BANNER (No alert() used anywhere) -->
+<div id="toastBanner" class="hidden max-w-[1640px] w-full mx-auto px-4 pt-3">
+  <div class="rounded-xl bg-emerald-500/15 border border-emerald-400/50 px-4 py-2.5 flex items-center justify-between text-xs text-emerald-200">
+    <span id="toastMessage"></span>
+    <button onclick="hideToast()" class="font-mono-tech text-emerald-300 hover:text-white px-2">✕</button>
+  </div>
+</div>
+
+<!-- MAIN 3-COLUMN WORKSPACE -->
+<main class="max-w-[1640px] w-full mx-auto px-4 py-4 grid grid-cols-1 lg:grid-cols-12 gap-4 items-start flex-grow">
+
+  <!-- LEFT PANEL (3 cols on xl): DOMAIN GUARDRAIL ENVELOPE -->
+  <section class="lg:col-span-3 flex flex-col gap-4">
+    <!-- Environment Selector -->
+    <div class="card-panel p-4">
+      <div class="flex items-center justify-between mb-3">
+        <h2 class="font-mono-tech text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center gap-2">
+          <span class="w-2 h-2 rounded-full bg-cyan-400 shadow-[0_0_8px_#00e5ff]"></span>
+          <span data-i18n="secEnv">1. ОПЕРАЦИОННАЯ СРЕДА</span>
+        </h2>
+        <span id="envBadge" class="font-mono-tech text-[10px] px-2 py-0.5 rounded bg-slate-800 text-cyan-300 border border-cyan-500/30">
+          PRESET
+        </span>
+      </div>
+
+      <div class="flex flex-col gap-2">
+        <button id="envBtn-psyche" onclick="selectEnvironment('psyche', true)"
+          class="env-btn text-left p-3 rounded-xl border border-cyan-400 bg-cyan-500/10 transition">
+          <div class="flex items-center justify-between text-[11px] font-mono-tech mb-0.5">
+            <span class="text-cyan-300 font-bold">SPACE • 16 PSYCHE</span>
+            <span class="text-emerald-400">Dust &lt; 8.0%</span>
+          </div>
+          <div class="text-sm font-semibold text-white" data-i18n="envPsycheTitle">Космос: Астероид 16 Психея</div>
+          <div class="text-xs text-slate-400 mt-0.5" data-i18n="envPsycheSub">
+            Микрогравитация, Fe-Ni-Pt; пондеромоторный транспорт к соте #01.
+          </div>
+        </button>
+
+        <button id="envBtn-ocean" onclick="selectEnvironment('ocean', true)"
+          class="env-btn text-left p-3 rounded-xl border border-slate-800 bg-[#11192c] hover:border-slate-600 transition">
+          <div class="flex items-center justify-between text-[11px] font-mono-tech mb-0.5">
+            <span class="text-cyan-300 font-bold">SUBSEA • AU / PT</span>
+            <span class="text-emerald-400">Turb &lt; 5.0 NTU</span>
+          </div>
+          <div class="text-sm font-semibold text-white" data-i18n="envOceanTitle">Океан: Донное золото и платина</div>
+          <div class="text-xs text-slate-400 mt-0.5" data-i18n="envOceanSub">
+            Вихретоковый захват в морской среде без подъёма пустого грунта.
+          </div>
+        </button>
+
+        <button id="envBtn-biotech" onclick="selectEnvironment('biotech', true)"
+          class="env-btn text-left p-3 rounded-xl border border-slate-800 bg-[#11192c] hover:border-slate-600 transition">
+          <div class="flex items-center justify-between text-[11px] font-mono-tech mb-0.5">
+            <span class="text-cyan-300 font-bold">BIOTECH • EX VIVO</span>
+            <span class="text-emerald-400">Temp ≤ 37.5 °C</span>
+          </div>
+          <div class="text-sm font-semibold text-white" data-i18n="envBioTitle">Биотех: Сортировка клеток ex vivo</div>
+          <div class="text-xs text-slate-400 mt-0.5" data-i18n="envBioSub">
+            Диэлектрофорез под Протоколом динамического гомеостаза.
+          </div>
+        </button>
+      </div>
+    </div>
+
+    <!-- Domain Guardrail Envelope Controls -->
+    <div class="card-panel p-4 flex flex-col gap-4">
+      <div class="flex items-center justify-between">
+        <h2 class="font-mono-tech text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center gap-2">
+          <span class="w-2 h-2 rounded-full bg-violet-500 shadow-[0_0_8px_#a855f7]"></span>
+          <span data-i18n="secGuardrail">2. РАМКИ DOMAIN GUARDRAIL</span>
+        </h2>
+      </div>
+
+      <!-- Max Cell Power Slider -->
+      <div>
+        <div class="flex justify-between text-xs mb-1.5">
+          <span class="text-slate-300" data-i18n="lblPowerCap">Потолок мощности ячейки</span>
+          <span id="valPowerCap" class="font-mono-tech font-bold text-amber-400">80 kW</span>
+        </div>
+        <input type="range" id="sliderPowerCap" min="10" max="100" value="80" oninput="handleSliderInput()">
+      </div>
+
+      <!-- Hard Guardrail Ceiling Slider -->
+      <div>
+        <div class="flex justify-between text-xs mb-1.5">
+          <span id="lblGuardName" class="text-slate-300">Барьер выброса пыли</span>
+          <span id="valGuardCeiling" class="font-mono-tech font-bold text-violet-400">8.0 %</span>
+        </div>
+        <input type="range" class="guard-range" id="sliderGuardCeiling" min="0" max="100" value="46" oninput="handleSliderInput()">
+      </div>
+
+      <!-- Sub-Relaxation Cycle Toggle -->
+      <div class="p-3 rounded-xl bg-[#11192c] border border-slate-800 flex items-center justify-between gap-2">
+        <div>
+          <div class="text-xs font-semibold text-slate-100" data-i18n="lblSubRelax">Суб-релаксационный цикл</div>
+          <div class="font-mono-tech text-[11px] text-emerald-400">τ_cycle ≤ 0.1 · τ_relaxation</div>
+        </div>
+        <label class="relative inline-flex items-center cursor-pointer shrink-0">
+          <input type="checkbox" id="toggleSubRelax" checked onchange="handleSubRelaxChange()" class="sr-only peer">
+          <div class="w-11 h-6 bg-slate-700 rounded-full peer peer-checked:bg-emerald-500 after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-slate-950 after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:after:translate-x-5"></div>
+        </label>
+      </div>
+
+      <!-- Execution Buttons -->
+      <div class="flex flex-col gap-2 pt-1">
+        <button id="btnStartPause" onclick="togglePlayPause()"
+          class="w-full py-2.5 px-4 rounded-xl font-semibold text-xs bg-gradient-to-r from-cyan-400 to-teal-400 text-slate-950 hover:brightness-110 transition shadow-[0_0_18px_rgba(0,229,255,0.25)] flex items-center justify-center gap-2">
+          <span id="playPauseIcon">▶</span>
+          <span id="playPauseText" data-i18n="btnStart">Запустить синтез</span>
+        </button>
+
+        <div class="grid grid-cols-2 gap-2">
+          <button onclick="injectAnomaly(false)"
+            class="py-2 px-3 rounded-xl font-semibold text-xs border border-rose-500/50 bg-rose-500/10 text-rose-200 hover:bg-rose-500/20 transition flex items-center justify-center gap-1.5">
+            <span>⚡</span>
+            <span data-i18n="btnAnomaly">Аномалия</span>
+          </button>
+          <button onclick="resetSimulation()"
+            class="py-2 px-3 rounded-xl font-semibold text-xs border border-slate-700 bg-slate-800/80 text-slate-200 hover:border-slate-500 transition flex items-center justify-center gap-1.5">
+            <span>↺</span>
+            <span data-i18n="btnReset">Сброс R₀</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- CENTER PANEL (6 cols on lg): HIGH-DPI 37-CELL HONEYCOMB MATRIX & ON-CANVAS HUD -->
+  <section class="lg:col-span-6 flex flex-col gap-4">
+    <div class="card-panel p-3 sm:p-4 flex flex-col items-center">
+      <div id="canvasWrapper" class="w-full relative rounded-xl overflow-hidden border border-slate-800 bg-[#050811]">
+        <canvas id="matrixCanvas" class="w-full h-auto block"></canvas>
+      </div>
+
+      <!-- Legend Bar below Canvas -->
+      <div class="w-full flex flex-wrap items-center justify-center gap-x-5 gap-y-1.5 mt-3 text-[11px] text-slate-400 font-mono-tech">
+        <div class="flex items-center gap-1.5">
+          <span class="w-2.5 h-2.5 rounded-sm bg-cyan-400/40 border border-cyan-400"></span>
+          <span data-i18n="legSns">SNS: Зондирование Rₙ</span>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <span class="w-2.5 h-2.5 rounded-sm bg-amber-500/50 border border-amber-400"></span>
+          <span data-i18n="legAct">ACT: Полевое воздействие Wₙ</span>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <span class="w-2.5 h-2.5 rounded-sm bg-violet-500/60 border border-violet-400"></span>
+          <span data-i18n="legGrd">GRD: Ограничение Guardrail</span>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <span class="w-2.5 h-2.5 rounded-sm bg-emerald-500/50 border border-emerald-400"></span>
+          <span data-i18n="legOk">OK: Верифицировано Rₙ₊₁</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- RIGHT PANEL (3 cols on lg): CELL INSPECTOR & SELF-EVOLUTION LOG -->
+  <section class="lg:col-span-3 flex flex-col gap-4">
+    <!-- Cell Inspector -->
+    <div class="card-panel p-4">
+      <div class="flex items-center justify-between mb-3">
+        <h2 class="font-mono-tech text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center gap-2">
+          <span class="w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_8px_#10b981]"></span>
+          <span data-i18n="secInspector">ИНСПЕКТОР СОТЫ</span>
+        </h2>
+        <span id="inspHeaderTag" class="font-mono-tech text-[11px] px-2 py-0.5 rounded bg-slate-800 text-cyan-300 border border-slate-700">
+          CELL #01 • CENTER
+        </span>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2">
+        <div class="p-2.5 rounded-lg bg-[#070b14] border border-slate-800">
+          <div class="font-mono-tech text-[10px] text-slate-500 uppercase" data-i18n="inspState">Состояние</div>
+          <div id="inspStateVal" class="font-mono-tech text-xs font-bold text-cyan-300 mt-0.5">SENSING (R₀)</div>
+        </div>
+        <div class="p-2.5 rounded-lg bg-[#070b14] border border-slate-800">
+          <div class="font-mono-tech text-[10px] text-slate-500 uppercase" data-i18n="inspProgress">Фазовый прогресс</div>
+          <div id="inspProgVal" class="font-mono-tech text-xs font-bold text-emerald-400 mt-0.5">0.0%</div>
+        </div>
+        <div class="p-2.5 rounded-lg bg-[#070b14] border border-slate-800">
+          <div class="font-mono-tech text-[10px] text-slate-500 uppercase" data-i18n="inspPower">Мощность ячейки</div>
+          <div id="inspPwrVal" class="font-mono-tech text-xs font-bold text-amber-400 mt-0.5">0.0 kW</div>
+        </div>
+        <div class="p-2.5 rounded-lg bg-[#070b14] border border-slate-800">
+          <div id="inspMetricLbl" class="font-mono-tech text-[10px] text-slate-500 uppercase">Локальная пыль</div>
+          <div id="inspMetricVal" class="font-mono-tech text-xs font-bold text-slate-200 mt-0.5">0.5 %</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Self-Evolution Strategy Log -->
+    <div class="card-panel p-4 flex flex-col">
+      <div class="flex items-center justify-between mb-2.5">
+        <h2 class="font-mono-tech text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center gap-2">
+          <span class="w-2 h-2 rounded-full bg-amber-400 shadow-[0_0_8px_#f59e0b]"></span>
+          <span data-i18n="secLog">ЖУРНАЛ САМОЭВОЛЮЦИИ K-PEL</span>
+        </h2>
+        <span id="mutationCounter" class="font-mono-tech text-[10px] text-violet-300 bg-violet-500/15 border border-violet-500/30 px-2 py-0.5 rounded">
+          MUT: 0
+        </span>
+      </div>
+
+      <div id="logContainer" class="log-scroll bg-[#050811] border border-slate-800 rounded-xl p-3 h-[310px] overflow-y-auto font-mono-tech text-[11px] flex flex-col gap-2">
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<!-- FOOTER -->
+<footer class="border-t border-slate-800/80 px-4 py-3 text-xs text-slate-500">
+  <div class="max-w-[1640px] mx-auto flex flex-wrap items-center justify-between gap-2">
+    <div>© 2026 <strong class="text-slate-300">Astra Arctic AI Expedition OÜ</strong> (Tallinn, Estonia, EU) • Aleksandr Krimanov</div>
+    <div class="font-mono-tech text-[11px]">
+      PCT/IB2026/057172 • EE 01696 U1 • EA 016104 B1 •
+      <a href="https://krimanovprinciple.eu" target="_blank" class="text-cyan-400 hover:underline">krimanovprinciple.eu</a>
+    </div>
+  </div>
+</footer>
+
+<!-- ARCHITECT'S GUIDE MODAL -->
+<div id="guideModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+  <div class="bg-[#0c1220] border border-slate-700 rounded-2xl max-w-3xl w-full max-h-[88vh] overflow-y-auto p-6 shadow-2xl">
+    <div class="flex items-center justify-between border-b border-slate-800 pb-4 mb-4">
+      <div>
+        <span class="font-mono-tech text-xs text-cyan-400 uppercase tracking-wider">PHYSICAL EXECUTION 3.0 • ARCHITECTURE GUIDE</span>
+        <h3 class="text-lg font-bold text-white mt-0.5" data-i18n="guideTitle">
+          Инструкция архитектора: I-DPM CYBERACTUATOR &amp; Domain Guardrail
+        </h3>
+      </div>
+      <button onclick="toggleGuideModal(false)" class="w-8 h-8 rounded-lg bg-slate-800 text-slate-300 hover:text-white flex items-center justify-center font-bold">
+        ✕
+      </button>
+    </div>
+
+    <div class="space-y-4 text-sm text-slate-300 leading-relaxed" id="guideContentRu">
+      <div class="p-3.5 rounded-xl bg-slate-900/90 border border-slate-800">
+        <h4 class="font-bold text-cyan-300 mb-1">1. Четыре поколения исполнительных систем</h4>
+        <p class="text-xs text-slate-400">
+          В отличие от традиционных машин (инструмент задан до изготовления), смартфонов (приложение написано до запуска) и генеративного софта (код создаётся при постановке задачи), <strong>I-DPM CYBERACTUATOR</strong> формирует и эволюционно перестраивает физическое приложение <em>непосредственно в процессе взаимодействия с материей</em>.
+        </p>
+      </div>
+
+      <div class="p-3.5 rounded-xl bg-slate-900/90 border border-slate-800">
+        <h4 class="font-bold text-emerald-400 mb-1">2. Замкнутый причинно-следственный контур (Принцип Криманова)</h4>
+        <p class="font-mono-tech text-xs text-emerald-300 mb-1">Rₙ (Зондирование) → Mₙ (Синтез стратегии) → Wₙ (Воплощение поля) → Rₙ₊₁ (Верификация)</p>
+        <p class="text-xs text-slate-400">
+          Каждая из 37 ячеек рассчитывает накопленную полезную работу за вычетом диссипации среды. Ячейка переходит в статус <span class="text-emerald-400 font-semibold">VERIFIED (OK)</span> и автоматически отключает питание только после фактического достижения физического порога.
+        </p>
+      </div>
+
+      <div class="p-3.5 rounded-xl bg-slate-900/90 border border-slate-800">
+        <h4 class="font-bold text-violet-400 mb-1">3. Domain Guardrail (Защитное пространство допустимых решений)</h4>
+        <p class="text-xs text-slate-400">
+          Человек или внешний ИИ задаёт технологическую цель и жёсткие границы безопасности (пыль &lt; 8.0%, мутность &lt; 5.0 NTU, температура ≤ 37.5 °C). При приближении локальной ячейки к порогу срабатывает автоматический ограничитель <span class="text-violet-300 font-semibold">GRD (Guardrail Clamped)</span>, перераспределяющий векторы поля на соседние соты.
+        </p>
+      </div>
+
+      <div class="p-3.5 rounded-xl bg-slate-900/90 border border-slate-800">
+        <h4 class="font-bold text-amber-400 mb-1">4. Как использовать оба режима на сайте и для презентаций</h4>
+        <ul class="list-disc list-inside text-xs text-slate-400 space-y-1">
+          <li><strong>Песочница (Sandbox):</strong> выбирайте среду слева, двигайте ползунки мощности и барьера Guardrail на лету, кликайте по любой из 37 ячеек для инспекции и нажимайте <em>«Аномалия»</em> для проверки самоадаптации.</li>
+          <li><strong>Авто-Кино 30 сек / Экспорт видео (.webm):</strong> запускает полностью автономный 30-секундный сценарий без курсора мыши (по 10 сек на Космос, Океан и Биотех) с синхронными субтитрами и автоматическим сохранением видеофайла <code>.webm</code>.</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="hidden space-y-4 text-sm text-slate-300 leading-relaxed" id="guideContentEn">
+      <div class="p-3.5 rounded-xl bg-slate-900/90 border border-slate-800">
+        <h4 class="font-bold text-cyan-300 mb-1">1. Four Generations of Physical Execution</h4>
+        <p class="text-xs text-slate-400">
+          Unlike traditional machines (tool fixed before manufacturing), smartphones (app coded before execution), or generative software (code generated at prompt time), <strong>I-DPM CYBERACTUATOR</strong> synthesizes and evolves physical applications <em>live during physical interaction with matter</em>.
+        </p>
+      </div>
+
+      <div class="p-3.5 rounded-xl bg-slate-900/90 border border-slate-800">
+        <h4 class="font-bold text-emerald-400 mb-1">2. Closed-Loop Causal Cycle (The Krimanov Principle)</h4>
+        <p class="font-mono-tech text-xs text-emerald-300 mb-1">Rₙ (Sense) → Mₙ (Synthesize Strategy) → Wₙ (Embody Field) → Rₙ₊₁ (Verify)</p>
+        <p class="text-xs text-slate-400">
+          Each of the 37 cells integrates accumulated physical work minus environmental dissipation. A cell transitions to <span class="text-emerald-400 font-semibold">VERIFIED (OK)</span> and cuts power only when its physical target threshold is verified via Rₙ₊₁.
+        </p>
+      </div>
+
+      <div class="p-3.5 rounded-xl bg-slate-900/90 border border-slate-800">
+        <h4 class="font-bold text-violet-400 mb-1">3. Domain Guardrail (Formalized Permissible Solution Space)</h4>
+        <p class="text-xs text-slate-400">
+          Operators define the technological goal and hard safety ceilings (Dust &lt; 8.0%, Turbidity &lt; 5.0 NTU, Temp ≤ 37.5 °C). When any cell approaches the ceiling, autonomous <span class="text-violet-300 font-semibold">GRD (Guardrail Clamped)</span> throttling reroutes field vectors safely.
+        </p>
+      </div>
+
+      <div class="p-3.5 rounded-xl bg-slate-900/90 border border-slate-800">
+        <h4 class="font-bold text-amber-400 mb-1">4. Operating Modes for Web &amp; Presentations</h4>
+        <ul class="list-disc list-inside text-xs text-slate-400 space-y-1">
+          <li><strong>Sandbox Mode:</strong> Switch environments, adjust power &amp; Guardrail sliders live, click any hex cell (#01–#37) to inspect telemetry, or click <em>Inject Anomaly</em> to observe real-time strategy mutation.</li>
+          <li><strong>Director Mode 30s / Export Video (.webm):</strong> Launches a zero-cursor 30-second automated showcase (10s Space, 10s Ocean, 10s Biotech) with synchronized subtitles and direct browser <code>.webm</code> video export.</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="mt-5 flex justify-end">
+      <button onclick="toggleGuideModal(false)"
+        class="px-5 py-2 rounded-xl bg-cyan-400 text-slate-950 font-bold text-xs hover:brightness-110 transition">
+        OK
+      </button>
+    </div>
+  </div>
+</div>
+
+<script>
+  // ============================================================================
+  // 1. LOCALIZATION DICTIONARY (RU / EN) & DIRECTOR MODE SUBTITLES
+  // ============================================================================
+  const I18N = {
+    ru: {
+      headerSub: 'Physical Execution 3.0 • Саморождение и эволюция приложений внутри Domain Guardrail',
+      modeSandbox: 'Песочница (Sandbox)',
+      modeDirector: 'Авто-Кино 30 сек',
+      modeDirectorStop: 'Стоп Авто-Кино',
+      btnExport: 'Экспорт видео 30с (.webm)',
+      btnExporting: 'Запись 30с...',
+      btnGuide: 'Инструкция архитектора',
+      secEnv: '1. ОПЕРАЦИОННАЯ СРЕДА',
+      envPsycheTitle: 'Космос: Астероид 16 Психея',
+      envPsycheSub: 'Микрогравитация, Fe-Ni-Pt; пондеромоторный транспорт к соте #01.',
+      envOceanTitle: 'Океан: Донное золото и платина',
+      envOceanSub: 'Вихретоковый захват в морской среде без подъёма пустого грунта.',
+      envBioTitle: 'Биотех: Сортировка клеток ex vivo',
+      envBioSub: 'Диэлектрофорез под Протоколом динамического гомеостаза.',
+      secGuardrail: '2. РАМКИ DOMAIN GUARDRAIL',
+      lblPowerCap: 'Потолок мощности ячейки',
+      lblSubRelax: 'Суб-релаксационный цикл',
+      btnStart: 'Запустить синтез',
+      btnPause: 'Пауза',
+      btnResume: 'Продолжить',
+      btnAnomaly: 'Аномалия',
+      btnReset: 'Сброс R₀',
+      legSns: 'SNS: Зондирование Rₙ',
+      legAct: 'ACT: Полевое воздействие Wₙ',
+      legGrd: 'GRD: Ограничение Guardrail',
+      legOk: 'OK: Верифицировано Rₙ₊₁',
+      secInspector: 'ИНСПЕКТОР СОТЫ',
+      inspState: 'Состояние',
+      inspProgress: 'Фазовый прогресс',
+      inspPower: 'Мощность ячейки',
+      secLog: 'ЖУРНАЛ САМОЭВОЛЮЦИИ K-PEL',
+      guideTitle: 'Инструкция архитектора: I-DPM CYBERACTUATOR & Domain Guardrail',
+      hudEnvPsyche: 'КОСМОС: АСТЕРОИД 16 ПСИХЕЯ (Fe-Ni-Pt)',
+      hudEnvOcean: 'ОКЕАН: ДОННОЕ ЗОЛОТО И ПЛАТИНА (SUBSEA)',
+      hudEnvBio: 'БИОТЕХ: СОРТИРОВКА КЛЕТОК EX VIVO',
+      hudVerified: 'ВЕРИФИЦИРОВАНО',
+      hudEff: 'КПД η',
+      hudLimit: 'БАРЬЕР',
+      subCh1: 'Тридцатисемиячеечный Киберактуатор Кей-Пэл. Астероид Психея, микрогравитация. Матрица сама синтезирует перенос платины и при выбросе пыли мгновенно ограничивает мощность барьером Гардрейл.',
+      subCh2: 'Переключаем среду — океанское дно. Селективный захват золота без подъёма пустого грунта. При всплеске мутности контур сам перестраивает поле, сохраняя экологический порог.',
+      subCh3: 'Биотехнологическая среда. Суб-релаксационный цикл снижает тепловые потери в разы, а протокол гомеостаза жёстко удерживает тридцать семь и пять градусов. Физическое исполнение три ноль.'
+    },
+    en: {
+      headerSub: 'Physical Execution 3.0 • Autonomous Self-Generation & Evolution inside Domain Guardrail',
+      modeSandbox: 'Sandbox Mode',
+      modeDirector: 'Director Mode 30s',
+      modeDirectorStop: 'Stop Director',
+      btnExport: 'Export 30s Video (.webm)',
+      btnExporting: 'Recording 30s...',
+      btnGuide: "Architect's Guide",
+      secEnv: '1. OPERATIONAL ENVIRONMENT',
+      envPsycheTitle: 'Space: Asteroid 16 Psyche',
+      envPsycheSub: 'Microgravity Fe-Ni-Pt; ponderomotive transport toward collector #01.',
+      envOceanTitle: 'Ocean: Seabed Gold & Platinum',
+      envOceanSub: 'Selective eddy-current capture without lifting barren seabed sediment.',
+      envBioTitle: 'Biotech: Ex Vivo Cell Sorting',
+      envBioSub: 'Gentle dielectrophoresis under Dynamic Homeostasis Protocol.',
+      secGuardrail: '2. DOMAIN GUARDRAIL ENVELOPE',
+      lblPowerCap: 'Max Cell Power Ceiling',
+      lblSubRelax: 'Sub-Relaxation Cycle',
+      btnStart: 'Start Synthesis',
+      btnPause: 'Pause',
+      btnResume: 'Resume',
+      btnAnomaly: 'Inject Anomaly',
+      btnReset: 'Reset R₀',
+      legSns: 'SNS: Probing Rₙ',
+      legAct: 'ACT: Field Actuation Wₙ',
+      legGrd: 'GRD: Guardrail Clamped',
+      legOk: 'OK: Verified Rₙ₊₁',
+      secInspector: 'CELL INSPECTOR',
+      inspState: 'Cell State',
+      inspProgress: 'Phase Progress',
+      inspPower: 'Cell Output',
+      secLog: 'K-PEL SELF-EVOLUTION LOG',
+      guideTitle: "Architect's Guide: I-DPM CYBERACTUATOR & Domain Guardrail",
+      hudEnvPsyche: 'SPACE: ASTEROID 16 PSYCHE (Fe-Ni-Pt)',
+      hudEnvOcean: 'OCEAN: SEABED GOLD & PLATINUM (SUBSEA)',
+      hudEnvBio: 'BIOTECH: EX VIVO CELL SORTING',
+      hudVerified: 'VERIFIED',
+      hudEff: 'EFFICIENCY η',
+      hudLimit: 'GUARDRAIL',
+      subCh1: 'Thirty-seven-cell K-PEL CyberActuator. Asteroid Psyche, microgravity. The matrix self-generates platinum transport and clamps power via Domain Guardrail on dust spikes.',
+      subCh2: 'Switching medium — seabed mining. Selective gold capture without lifting barren sediment. When turbidity spikes, the closed loop reshapes fields to protect ecological limits.',
+      subCh3: 'Biotech sorting ex vivo. Sub-relaxation cycles slash thermal dissipation while the homeostasis protocol locks temperature at thirty-seven-point-five degrees. Physical Execution three point zero.'
+    }
+  };
+
+  // ============================================================================
+  // 2. THREE INDUSTRIAL ENVIRONMENTS CONFIGURATION
+  // ============================================================================
+  const ENVIRONMENTS = {
+    psyche: {
+      key: 'psyche',
+      powerCap: 82,
+      guardSlider: 46, // maps 2.0%..15.0% -> 8.0%
+      minVal: 2.0,
+      maxVal: 15.0,
+      unit: '%',
+      baseline: 0.4,
+      workTarget: 100.0,
+      workRate: 13.5,
+      distGain: 0.11,
+      dissipation: 0.055,
+      guardLabelRu: 'Барьер выброса пыли',
+      guardLabelEn: 'Max Dust Plume Limit',
+      inspMetricRu: 'Локальная пыль',
+      inspMetricEn: 'Local Dust Plume',
+      anomalySpike: 5.8
+    },
+    ocean: {
+      key: 'ocean',
+      powerCap: 85,
+      guardSlider: 36, // maps 1.0..12.0 NTU -> 5.0 NTU
+      minVal: 1.0,
+      maxVal: 12.0,
+      unit: ' NTU',
+      baseline: 0.5,
+      workTarget: 100.0,
+      workRate: 13.8,
+      distGain: 0.095,
+      dissipation: 0.062,
+      guardLabelRu: 'Барьер мутности воды',
+      guardLabelEn: 'Max Turbidity Limit',
+      inspMetricRu: 'Локальная мутность',
+      inspMetricEn: 'Local Turbidity',
+      anomalySpike: 4.2
+    },
+    biotech: {
+      key: 'biotech',
+      powerCap: 56,
+      guardSlider: 28.5, // maps 36.5..40.0 °C -> 37.5 °C
+      minVal: 36.5,
+      maxVal: 40.0,
+      unit: ' °C',
+      baseline: 36.2,
+      workTarget: 100.0,
+      workRate: 14.2,
+      distGain: 0.024,
+      dissipation: 0.018,
+      guardLabelRu: 'Потолок температуры',
+      guardLabelEn: 'Max Temp Ceiling',
+      inspMetricRu: 'Температура зоны',
+      inspMetricEn: 'Zone Temp',
+      anomalySpike: 1.25
+    }
+  };
+
+  // ============================================================================
+  // 3. APPLICATION & PHYSICS STATE
+  // ============================================================================
+  let lang = 'ru';
+  let currentEnvKey = 'psyche';
+  let isCustomGuardrail = false;
+  let subRelaxOn = true;
+
+  let simState = 'idle'; // 'idle' | 'running' | 'paused' | 'completed'
+  let operatingMode = 'sandbox'; // 'sandbox' | 'director'
+  let directorTimer = 0; // 0.0 .. 30.0 seconds
+  let directorFlags = { ch1Anom: false, ch2Started: false, ch2Anom: false, ch3Started: false, ch3Anom: false };
+
+  let cells = [];
+  let selectedCellId = 1;
+  let hoveredCellId = null;
+  let cycleCounter = 0;
+  let mutationCounter = 0;
+  let lastFrameTime = 0;
+  let logCooldown = 0;
+
+  // MediaRecorder state for direct .webm video export
+  let mediaRecorder = null;
+  let recordedChunks = [];
+  let isRecordingVideo = false;
+
+  // Canvas & geometry cache
+  const canvas = document.getElementById('matrixCanvas');
+  const ctx = canvas.getContext('2d');
+  let canvasLogicalW = 760;
+  let canvasLogicalH = 620;
+
+  // ============================================================================
+  // 4. INITIALIZATION OF 37-CELL HONEYCOMB MATRIX (CENTER + 3 RINGS)
+  // ============================================================================
+  function initCells() {
+    const env = ENVIRONMENTS[currentEnvKey];
+    const R = 3;
+    const coords = [];
+
+    for (let q = -R; q <= R; q++) {
+      const r1 = Math.max(-R, -q - R);
+      const r2 = Math.min(R, -q + R);
+      for (let r = r1; r <= r2; r++) {
+        const ring = Math.max(Math.abs(q), Math.abs(r), Math.abs(-q - r));
+        coords.push({ q, r, ring });
+      }
+    }
+
+    // Sort concentrically from center #01 outward
+    coords.sort((a, b) => {
+      if (a.ring !== b.ring) return a.ring - b.ring;
+      const angA = Math.atan2(a.r + a.q * 0.5, a.q);
+      const angB = Math.atan2(b.r + b.q * 0.5, b.q);
+      return angA - angB;
+    });
+
+    cells = coords.map((c, idx) => {
+      const id = idx + 1;
+      const heterogeneity = 0.85 + ((id * 17) % 35) / 100; // 0.85 .. 1.19
+      return {
+        id,
+        q: c.q,
+        r: c.r,
+        ring: c.ring,
+        px: 0,
+        py: 0,
+        hexRadius: 32,
+        impedance: +heterogeneity.toFixed(2),
+        workAccumulated: 0, // 0 .. 100%
+        localMetric: env.baseline,
+        powerKw: 0,
+        status: 'SNS', // 'SNS' | 'ACT' | 'GRD' | 'OK'
+        clamped: false,
+        verified: false,
+        anomalyPulse: 0
+      };
+    });
+  }
+
+  function getGuardrailCeiling() {
+    const env = ENVIRONMENTS[currentEnvKey];
+    const ratio = Number(document.getElementById('sliderGuardCeiling').value) / 100;
+    return env.minVal + ratio * (env.maxVal - env.minVal);
+  }
+
+  function formatMetric(val) {
+    const env = ENVIRONMENTS[currentEnvKey];
+    return `${val.toFixed(1)}${env.unit}`;
+  }
+
+  // ============================================================================
+  // 5. LOGGING & UI UPDATES
+  // ============================================================================
+  function pushLog(type, tag, msgRu, msgEn) {
+    const container = document.getElementById('logContainer');
+    const row = document.createElement('div');
+    row.className = 'border-b border-slate-800/70 pb-1.5 leading-snug';
+    row.dataset.msgRu = msgRu;
+    row.dataset.msgEn = msgEn;
+
+    const colorMap = {
+      gen: 'text-cyan-400',
+      emb: 'text-amber-400',
+      grd: 'text-violet-400',
+      ver: 'text-emerald-400'
+    };
+    const cls = colorMap[type] || 'text-slate-300';
+    const text = lang === 'ru' ? msgRu : msgEn;
+
+    row.innerHTML = `<span class="text-slate-500">[C#${String(cycleCounter).padStart(3, '0')}]</span> <span class="${cls} font-bold">[${tag}]</span> <span class="text-slate-300 log-msg">${text}</span>`;
+    container.prepend(row);
+
+    while (container.children.length > 40) {
+      container.removeChild(container.lastChild);
+    }
+  }
+
+  function updateLogLanguage() {
+    document.querySelectorAll('#logContainer > div').forEach(row => {
+      const span = row.querySelector('.log-msg');
+      if (span) {
+        span.textContent = lang === 'ru' ? row.dataset.msgRu : row.dataset.msgEn;
+      }
+    });
+  }
+
+  function updateLeftPanelLabels() {
+    const env = ENVIRONMENTS[currentEnvKey];
+    const pwr = document.getElementById('sliderPowerCap').value;
+    const ceil = getGuardrailCeiling();
+
+    document.getElementById('valPowerCap').textContent = `${pwr} kW`;
+    document.getElementById('lblGuardName').textContent = lang === 'ru' ? env.guardLabelRu : env.guardLabelEn;
+    document.getElementById('valGuardCeiling').textContent = formatMetric(ceil);
+    document.getElementById('inspMetricLbl').textContent = lang === 'ru' ? env.inspMetricRu : env.inspMetricEn;
+
+    const badge = document.getElementById('envBadge');
+    badge.textContent = isCustomGuardrail ? 'CUSTOM' : 'PRESET';
+    badge.className = isCustomGuardrail
+      ? 'font-mono-tech text-[10px] px-2 py-0.5 rounded bg-violet-500/20 text-violet-300 border border-violet-500/40'
+      : 'font-mono-tech text-[10px] px-2 py-0.5 rounded bg-slate-800 text-cyan-300 border border-cyan-500/30';
+  }
+
+  function updateCellInspector() {
+    const c = cells.find(item => item.id === selectedCellId) || cells[0];
+    if (!c) return;
+
+    const ringLabels = ['CENTER', 'RING 1', 'RING 2', 'RING 3'];
+    document.getElementById('inspHeaderTag').textContent = `CELL #${String(c.id).padStart(2, '0')} • ${ringLabels[c.ring]}`;
+
+    const stateEl = document.getElementById('inspStateVal');
+    if (simState === 'idle') {
+      stateEl.textContent = 'SENSING (R₀)';
+      stateEl.className = 'font-mono-tech text-xs font-bold text-cyan-300 mt-0.5';
+    } else if (c.verified) {
+      stateEl.textContent = 'VERIFIED (OK)';
+      stateEl.className = 'font-mono-tech text-xs font-bold text-emerald-400 mt-0.5';
+    } else if (c.clamped) {
+      stateEl.textContent = 'GRD CLAMPED';
+      stateEl.className = 'font-mono-tech text-xs font-bold text-violet-400 mt-0.5';
+    } else {
+      stateEl.textContent = 'ACTIVE (Wₙ)';
+      stateEl.className = 'font-mono-tech text-xs font-bold text-amber-400 mt-0.5';
+    }
+
+    document.getElementById('inspProgVal').textContent = `${c.workAccumulated.toFixed(1)}%`;
+    document.getElementById('inspPwrVal').textContent = `${c.powerKw.toFixed(1)} kW`;
+    document.getElementById('inspMetricVal').textContent = formatMetric(c.localMetric);
+  }
+
+  // ============================================================================
+  // 6. SANDBOX CONTROLS & ENVIRONMENT SWITCHING
+  // ============================================================================
+  function selectEnvironment(envKey, manualClick = false) {
+    if (manualClick && operatingMode === 'director') {
+      stopDirectorMode();
+    }
+    currentEnvKey = envKey;
+    isCustomGuardrail = false;
+
+    const env = ENVIRONMENTS[envKey];
+    document.getElementById('sliderPowerCap').value = env.powerCap;
+    document.getElementById('sliderGuardCeiling').value = env.guardSlider;
+
+    document.querySelectorAll('.env-btn').forEach(btn => {
+      const active = btn.id === `envBtn-${envKey}`;
+      btn.className = active
+        ? 'env-btn text-left p-3 rounded-xl border border-cyan-400 bg-cyan-500/10 transition'
+        : 'env-btn text-left p-3 rounded-xl border border-slate-800 bg-[#11192c] hover:border-slate-600 transition';
+    });
+
+    updateLeftPanelLabels();
+    resetSimulation(manualClick);
+  }
+
+  function handleSliderInput() {
+    isCustomGuardrail = true;
+    updateLeftPanelLabels();
+    if (simState === 'running') {
+      mutationCounter++;
+      document.getElementById('mutationCounter').textContent = `MUT: ${mutationCounter}`;
+      pushLog(
+        'grd',
+        'GUARDRAIL-UPD',
+        `Рамки Domain Guardrail обновлены: мощность ≤ ${document.getElementById('sliderPowerCap').value} kW, барьер ≤ ${formatMetric(getGuardrailCeiling())}.`,
+        `Domain Guardrail updated: power ≤ ${document.getElementById('sliderPowerCap').value} kW, ceiling ≤ ${formatMetric(getGuardrailCeiling())}.`
+      );
+    }
+  }
+
+  function handleSubRelaxChange() {
+    subRelaxOn = document.getElementById('toggleSubRelax').checked;
+    mutationCounter++;
+    document.getElementById('mutationCounter').textContent = `MUT: ${mutationCounter}`;
+    if (subRelaxOn) {
+      pushLog(
+        'gen',
+        'SUB-RELAX ON',
+        'Активирован суб-релаксационный цикл (τ_cycle ≤ 0.1·τ_relaxation): диссипация подавлена, КПД η ≈ 92%.',
+        'Sub-relaxation loop active (τ_cycle ≤ 0.1·τ_relaxation): dissipation suppressed, efficiency η ≈ 92%.'
+      );
+    } else {
+      pushLog(
+        'grd',
+        'SUB-RELAX OFF',
+        'Суб-релаксационный цикл отключён: выросли тепловые/реактивные потери, КПД η снижен до ~58%.',
+        'Sub-relaxation loop disabled: thermal/reactive losses increased, efficiency η dropped to ~58%.'
+      );
+    }
+  }
+
+  function togglePlayPause() {
+    if (operatingMode === 'director') {
+      stopDirectorMode();
+      return;
+    }
+
+    if (simState === 'completed') {
+      resetSimulation(false);
+    }
+
+    if (simState === 'idle') {
+      simState = 'running';
+      mutationCounter = 1;
+      document.getElementById('mutationCounter').textContent = `MUT: ${mutationCounter}`;
+      pushLog(
+        'gen',
+        'SELF-GEN',
+        'R₀ зондирование завершено. Автономно синтезирована пространственно-временная топология поля внутри Domain Guardrail.',
+        'R₀ probing complete. Spatiotemporal field topology self-generated inside Domain Guardrail.'
+      );
+    } else if (simState === 'running') {
+      simState = 'paused';
+    } else if (simState === 'paused') {
+      simState = 'running';
+    }
+    syncPlayPauseButton();
+  }
+
+  function syncPlayPauseButton() {
+    const icon = document.getElementById('playPauseIcon');
+    const txt = document.getElementById('playPauseText');
+    if (simState === 'running') {
+      icon.textContent = '❚❚';
+      txt.textContent = I18N[lang].btnPause;
+    } else if (simState === 'paused') {
+      icon.textContent = '▶';
+      txt.textContent = I18N[lang].btnResume;
+    } else {
+      icon.textContent = '▶';
+      txt.textContent = I18N[lang].btnStart;
+    }
+  }
+
+  function resetSimulation(clearLog = true) {
+    cycleCounter = 0;
+    mutationCounter = 0;
+    document.getElementById('mutationCounter').textContent = 'MUT: 0';
+    initCells();
+
+    if (operatingMode === 'sandbox') {
+      simState = 'idle';
+      syncPlayPauseButton();
+    }
+
+    if (clearLog) {
+      document.getElementById('logContainer').innerHTML = '';
+      pushLog(
+        'gen',
+        'INIT R₀',
+        `Матрица из 37 ячеек инициализирована [${currentEnvKey.toUpperCase()}]. Ожидание запуска замкнутого контура Rₙ → Mₙ → Wₙ → Rₙ₊₁.`,
+        `37-cell matrix initialized [${currentEnvKey.toUpperCase()}]. Ready for closed-loop execution Rₙ → Mₙ → Wₙ → Rₙ₊₁.`
+      );
+    }
+    updateCellInspector();
+  }
+
+  function injectAnomaly(automated = false) {
+    const env = ENVIRONMENTS[currentEnvKey];
+    const ceiling = getGuardrailCeiling();
+
+    // Pick outer/mid-ring cluster of 6 cells to trigger realistic Guardrail clamping
+    const candidates = cells.filter(c => c.ring >= 2 && !c.verified);
+    const pool = candidates.length >= 6 ? candidates : cells.slice(7);
+    const startIdx = Math.floor((cycleCounter * 3) % Math.max(1, pool.length - 6));
+    const affected = pool.slice(startIdx, startIdx + 6);
+
+    const ids = [];
+    affected.forEach(c => {
+      c.localMetric = Math.min(ceiling * 0.985, c.localMetric + env.anomalySpike);
+      c.anomalyPulse = 1.0;
+      if (c.verified) {
+        c.verified = false;
+        c.workAccumulated = Math.min(c.workAccumulated, 78);
+      }
+      ids.push(`#${String(c.id).padStart(2, '0')}`);
+    });
+
+    mutationCounter++;
+    document.getElementById('mutationCounter').textContent = `MUT: ${mutationCounter}`;
+
+    pushLog(
+      'grd',
+      automated ? 'AUTO-ANOMALY' : 'GRD-CLAMP',
+      `Скачок возмущения среды в сотах ${ids.join(', ')}. Контур гомеостаза ограничил мощность (GRD) и перенаправил векторы поля.`,
+      `Medium disturbance spike in cells ${ids.join(', ')}. Homeostasis loop clamped power (GRD) and rerouted field vectors.`
+    );
+
+    if (simState === 'completed' || simState === 'idle') {
+      simState = 'running';
+      syncPlayPauseButton();
+    }
+  }
+
+  // ============================================================================
+  // 7. DIRECTOR MODE (30-SECOND ZERO-CURSOR AUTO-CINEMA & .WEBM VIDEO EXPORT)
+  // ============================================================================
+  function switchToSandbox() {
+    if (operatingMode === 'director') {
+      stopDirectorMode();
+    }
+    operatingMode = 'sandbox';
+    canvas.classList.remove('director-hide-cursor');
+    updateModeButtonsUI();
+  }
+
+  function startDirectorMode(withVideoExport = false) {
+    if (operatingMode === 'director') {
+      stopDirectorMode();
+      return;
+    }
+
+    operatingMode = 'director';
+    directorTimer = 0;
+    directorFlags = { ch1Anom: false, ch2Started: false, ch2Anom: false, ch3Started: false, ch3Anom: false };
+
+    // Hide cursor over canvas for clean cinema capture
+    canvas.classList.add('director-hide-cursor');
+
+    // Start Chapter 1: Asteroid 16 Psyche
+    subRelaxOn = true;
+    document.getElementById('toggleSubRelax').checked = true;
+    selectEnvironment('psyche', false);
+    simState = 'running';
+    mutationCounter = 1;
+    document.getElementById('mutationCounter').textContent = 'MUT: 1';
+    document.getElementById('logContainer').innerHTML = '';
+    pushLog(
+      'gen',
+      'DIRECTOR 0:00',
+      'Глава 1 (0:00–0:10): Космос, астероид 16 Психея. Автономный синтез пондеромоторного переноса платины к центру #01.',
+      'Chapter 1 (0:00–0:10): Space, Asteroid 16 Psyche. Autonomous synthesis of ponderomotive platinum transport to center #01.'
+    );
+
+    if (withVideoExport) {
+      startCanvasRecording();
+    }
+
+    updateModeButtonsUI();
+    syncPlayPauseButton();
+  }
+
+  function stopDirectorMode() {
+    operatingMode = 'sandbox';
+    canvas.classList.remove('director-hide-cursor');
+    if (isRecordingVideo) {
+      stopCanvasRecording();
+    }
+    updateModeButtonsUI();
+    syncPlayPauseButton();
+  }
+
+  function updateModeButtonsUI() {
+    const btnSandbox = document.getElementById('btnModeSandbox');
+    const btnDirector = document.getElementById('btnModeDirector');
+    const dirText = document.getElementById('directorBtnText');
+    const dirIcon = document.getElementById('directorIcon');
+
+    if (operatingMode === 'director') {
+      btnSandbox.className = 'px-3 py-2 rounded-lg text-xs font-semibold border border-slate-700 bg-slate-800/80 text-slate-300 hover:text-white transition flex items-center gap-1.5';
+      btnDirector.className = 'px-3 py-2 rounded-lg text-xs font-bold border border-violet-400 bg-violet-600/40 text-white shadow-[0_0_16px_rgba(168,85,247,0.4)] transition flex items-center gap-1.5';
+      dirIcon.textContent = '■';
+      dirText.textContent = I18N[lang].modeDirectorStop;
+    } else {
+      btnSandbox.className = 'px-3 py-2 rounded-lg text-xs font-semibold border transition flex items-center gap-1.5 bg-cyan-500/15 border-cyan-400 text-cyan-200 shadow-[0_0_12px_rgba(0,229,255,0.15)]';
+      btnDirector.className = 'px-3 py-2 rounded-lg text-xs font-bold border transition flex items-center gap-1.5 bg-gradient-to-r from-violet-600/30 to-cyan-600/30 border-violet-400/70 text-white hover:border-cyan-300 shadow-[0_0_15px_rgba(168,85,247,0.22)]';
+      dirIcon.textContent = '▶';
+      dirText.textContent = I18N[lang].modeDirector;
+    }
+  }
+
+  function stepDirectorTimeline(dt) {
+    if (operatingMode !== 'director') return;
+    directorTimer += dt;
+
+    // 0:04.0 -> Chapter 1 Dust Plume Spike
+    if (directorTimer >= 4.0 && !directorFlags.ch1Anom) {
+      directorFlags.ch1Anom = true;
+      injectAnomaly(true);
+    }
+
+    // 0:10.0 -> Chapter 2: Ocean Seabed Gold & Platinum
+    if (directorTimer >= 10.0 && !directorFlags.ch2Started) {
+      directorFlags.ch2Started = true;
+      selectEnvironment('ocean', false);
+      simState = 'running';
+      mutationCounter++;
+      document.getElementById('mutationCounter').textContent = `MUT: ${mutationCounter}`;
+      pushLog(
+        'emb',
+        'DIRECTOR 0:10',
+        'Глава 2 (0:10–0:20): Океанское дно. Переключение на селективный вихретоковый захват золота при пороге < 5.0 NTU.',
+        'Chapter 2 (0:10–0:20): Ocean seabed. Switched to selective eddy-current gold capture under < 5.0 NTU limit.'
+      );
+    }
+
+    // 0:14.0 -> Chapter 2 Turbidity Surge
+    if (directorTimer >= 14.0 && !directorFlags.ch2Anom) {
+      directorFlags.ch2Anom = true;
+      injectAnomaly(true);
+    }
+
+    // 0:20.0 -> Chapter 3: Biotech Ex Vivo Cell Sorting
+    if (directorTimer >= 20.0 && !directorFlags.ch3Started) {
+      directorFlags.ch3Started = true;
+      subRelaxOn = true;
+      document.getElementById('toggleSubRelax').checked = true;
+      selectEnvironment('biotech', false);
+      simState = 'running';
+      mutationCounter++;
+      document.getElementById('mutationCounter').textContent = `MUT: ${mutationCounter}`;
+      pushLog(
+        'ver',
+        'DIRECTOR 0:20',
+        'Глава 3 (0:20–0:30): Биотех ex vivo. Суб-релаксационный цикл и Протокол динамического гомеостаза (≤ 37.5 °C).',
+        'Chapter 3 (0:20–0:30): Biotech ex vivo. Sub-relaxation cycle & Dynamic Homeostasis Protocol (≤ 37.5 °C).'
+      );
+    }
+
+    // 0:24.0 -> Chapter 3 Thermal Drift Spike
+    if (directorTimer >= 24.0 && !directorFlags.ch3Anom) {
+      directorFlags.ch3Anom = true;
+      injectAnomaly(true);
+    }
+
+    // 0:30.0 -> Clean Stop & Video Download
+    if (directorTimer >= 30.0) {
+      directorTimer = 30.0;
+      simState = 'completed';
+      pushLog(
+        'ver',
+        'DIRECTOR 0:30',
+        'Демонстрация завершена (30.0 сек). Все три среды отработаны автономно без нарушений Domain Guardrail.',
+        '30.0s autonomous demonstration complete. All three environments executed with zero Domain Guardrail breaches.'
+      );
+      stopDirectorMode();
+    }
+  }
+
+  // ============================================================================
+  // 8. DIRECT .WEBM VIDEO EXPORT VIA CANVAS CAPTURE STREAM
+  // ============================================================================
+  function startCanvasRecording() {
+    try {
+      if (typeof canvas.captureStream !== 'function' || typeof MediaRecorder === 'undefined') {
+        showToast(lang === 'ru'
+          ? 'Ваш браузер не поддерживает прямую запись Canvas. Используйте режим Авто-Кино 30 сек.'
+          : 'Direct Canvas recording is not supported in this browser. Use Director Mode 30s.');
+        return;
+      }
+
+      recordedChunks = [];
+      const stream = canvas.captureStream(30);
+      const mimeTypes = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'];
+      const chosenMime = mimeTypes.find(t => MediaRecorder.isTypeSupported(t)) || '';
+
+      mediaRecorder = chosenMime ? new MediaRecorder(stream, { mimeType: chosenMime, videoBitsPerSecond: 5000000 }) : new MediaRecorder(stream);
+
+      mediaRecorder.ondataavailable = (e) => {
+        if (e.data && e.data.size > 0) {
+          recordedChunks.push(e.data);
+        }
+      };
+
+      mediaRecorder.onstop = () => {
+        const blob = new Blob(recordedChunks, { type: 'video/webm' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.style.display = 'none';
+        a.href = url;
+        a.download = `K-PEL_CyberActuator_V2_30s_${lang.toUpperCase()}.webm`;
+        document.body.appendChild(a);
+        a.click();
+        setTimeout(() => {
+          document.body.removeChild(a);
+          URL.revokeObjectURL(url);
+        }, 500);
+
+        showToast(lang === 'ru'
+          ? 'Видеофайл 30 сек (.webm) успешно сохранён в загрузки!'
+          : '30-second video (.webm) downloaded successfully!');
+      };
+
+      mediaRecorder.start(250);
+      isRecordingVideo = true;
+      document.getElementById('recDot').classList.add('rec-blink');
+      document.getElementById('exportBtnText').textContent = I18N[lang].btnExporting;
+    } catch (err) {
+      isRecordingVideo = false;
+      showToast(lang === 'ru'
+        ? 'Не удалось запустить MediaRecorder: ' + err.message
+        : 'MediaRecorder failed to start: ' + err.message);
+    }
+  }
+
+  function stopCanvasRecording() {
+    if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+      mediaRecorder.stop();
+    }
+    isRecordingVideo = false;
+    document.getElementById('recDot').classList.remove('rec-blink');
+    document.getElementById('exportBtnText').textContent = I18N[lang].btnExport;
+  }
+
+  // ============================================================================
+  // 9. PHYSICS STEP ENGINE (ENERGY ACCUMULATION MINUS DISSIPATION)
+  // ============================================================================
+  function updatePhysics(dt) {
+    if (simState !== 'running') return;
+
+    cycleCounter++;
+    logCooldown += dt;
+
+    const env = ENVIRONMENTS[currentEnvKey];
+    const powerCap = Number(document.getElementById('sliderPowerCap').value);
+    const ceiling = getGuardrailCeiling();
+    const span = Math.max(0.2, ceiling - env.baseline);
+
+    const efficiency = subRelaxOn ? 0.92 : 0.58;
+    const thermalMultiplier = subRelaxOn ? 0.42 : 1.48;
+
+    let verifiedCount = 0;
+    let clampedCount = 0;
+
+    cells.forEach(c => {
+      if (c.anomalyPulse > 0) {
+        c.anomalyPulse = Math.max(0, c.anomalyPulse - dt * 1.4);
+      }
+
+      // If cell already reached physical target threshold -> R_{n+1} verified auto-shutoff
+      if (c.verified || c.workAccumulated >= env.workTarget) {
+        c.verified = true;
+        c.workAccumulated = 100.0;
+        c.powerKw = 0;
+        c.status = 'OK';
+        c.clamped = false;
+        c.localMetric = Math.max(env.baseline, c.localMetric - env.dissipation * 26 * dt);
+        verifiedCount++;
+        return;
+      }
+
+      // Compute desired power modulated by local impedance
+      let desiredPower = powerCap * (0.76 + 0.22 * (c.impedance - 0.85));
+      desiredPower = Math.min(powerCap, desiredPower);
+
+      // Domain Guardrail check: distance to hard safety ceiling
+      const headroomRatio = (ceiling - c.localMetric) / span;
+
+      if (headroomRatio < 0.24) {
+        // Automatic Homeostasis Throttling (GRD)
+        const clampRatio = Math.max(0.14, headroomRatio / 0.24);
+        desiredPower *= clampRatio;
+        c.clamped = true;
+        c.status = 'GRD';
+        clampedCount++;
+      } else {
+        c.clamped = false;
+        c.status = 'ACT';
+      }
+
+      c.powerKw = desiredPower;
+
+      // Net physical work = useful energy input minus medium dissipation
+      const usefulInput = (desiredPower / 100) * env.workRate * efficiency * (1.12 / c.impedance);
+      const mediumLoss = (1 - efficiency) * 1.65;
+      const netWorkDelta = Math.max(0.4, usefulInput - mediumLoss);
+      c.workAccumulated = Math.min(100.0, c.workAccumulated + netWorkDelta * dt);
+
+      // Local disturbance / temperature evolution
+      const gain = (desiredPower / 100) * env.distGain * thermalMultiplier * c.impedance;
+      const recovery = env.dissipation * (c.localMetric - env.baseline) * 0.45;
+      c.localMetric = Math.min(ceiling * 0.995, Math.max(env.baseline, c.localMetric + (gain - recovery) * 14 * dt));
+
+      // Check R_{n+1} verification upon crossing threshold
+      if (c.workAccumulated >= env.workTarget) {
+        c.verified = true;
+        c.powerKw = 0;
+        c.status = 'OK';
+        c.clamped = false;
+        verifiedCount++;
+      }
+    });
+
+    if (clampedCount > 0 && logCooldown > 2.6) {
+      logCooldown = 0;
+      mutationCounter++;
+      document.getElementById('mutationCounter').textContent = `MUT: ${mutationCounter}`;
+      pushLog(
+        'grd',
+        'GRD-CLAMP',
+        `Ограничитель Guardrail снизил мощность в ${clampedCount} яч. у порога ${formatMetric(ceiling)}, сохраняя гомеостаз.`,
+        `Domain Guardrail clamped power in ${clampedCount} cells near ${formatMetric(ceiling)} ceiling to preserve homeostasis.`
+      );
+    }
+
+    if (verifiedCount === 37 && operatingMode === 'sandbox') {
+      simState = 'completed';
+      syncPlayPauseButton();
+      pushLog(
+        'ver',
+        'Rₙ₊₁ COMPLETE',
+        `Все 37 ячеек прошли верификацию Rₙ₊₁ и автономно обесточены (0 kW) внутри Domain Guardrail.`,
+        `All 37 cells passed Rₙ₊₁ verification and powered down (0 kW) within Domain Guardrail.`
+      );
+    }
+  }
+
+  // ============================================================================
+  // 10. HIGH-DPI CANVAS RENDERER (HUD + 37-CELL MATRIX + SUBTITLES)
+  // ============================================================================
+  function resizeCanvas() {
+    const wrapper = document.getElementById('canvasWrapper');
+    const rectW = wrapper.clientWidth || 760;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+    canvasLogicalW = rectW;
+    canvasLogicalH = Math.max(540, Math.round(rectW * 0.82));
+
+    canvas.width = Math.round(canvasLogicalW * dpr);
+    canvas.height = Math.round(canvasLogicalH * dpr);
+    canvas.style.height = `${canvasLogicalH}px`;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+
+  function renderCanvas(nowSec) {
+    const w = canvasLogicalW;
+    const h = canvasLogicalH;
+
+    // 1. DeepTech Dark Background & Radial Glow
+    ctx.fillStyle = '#060a13';
+    ctx.fillRect(0, 0, w, h);
+
+    const cx = w * 0.5;
+    const cy = operatingMode === 'director' ? h * 0.48 : h * 0.53;
+
+    const radGrad = ctx.createRadialGradient(cx, cy, 10, cx, cy, Math.min(w, h) * 0.48);
+    radGrad.addColorStop(0, 'rgba(0, 229, 255, 0.08)');
+    radGrad.addColorStop(0.6, 'rgba(168, 85, 247, 0.03)');
+    radGrad.addColorStop(1, 'rgba(6, 10, 19, 0)');
+    ctx.fillStyle = radGrad;
+    ctx.fillRect(0, 0, w, h);
+
+    // Subtle technical grid
+    ctx.strokeStyle = 'rgba(30, 41, 59, 0.25)';
+    ctx.lineWidth = 1;
+    const step = 28;
+    for (let x = 0; x < w; x += step) {
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, h);
+      ctx.stroke();
+    }
+    for (let y = 0; y < h; y += step) {
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(w, y);
+      ctx.stroke();
+    }
+
+    // 2. Top On-Canvas HUD Bar (Included in .webm export!)
+    drawTopHud(w);
+
+    // 3. Closed-Loop Causal Pipeline Indicator (Rn -> Mn -> Wn -> Rn+1)
+    drawCausalPipeline(w, 64, nowSec);
+
+    // 4. 37-Cell Hexagonal Honeycomb Matrix
+    const maxMatrixDiameter = Math.min(w * 0.86, h * (operatingMode === 'director' ? 0.56 : 0.68));
+    const hexR = maxMatrixDiameter / 12.2;
+
+    cells.forEach(c => {
+      c.hexRadius = hexR;
+      c.px = cx + hexR * Math.sqrt(3) * (c.q + c.r / 2);
+      c.py = cy + 16 + hexR * 1.5 * c.r;
+      drawHexCell(c, nowSec);
+    });
+
+    // Animated radial ponderomotive / capture vectors when running
+    if (simState === 'running') {
+      drawFieldVectors(cx, cy + 16, nowSec);
+    }
+
+    // 5. Director Mode Bottom Subtitles & 30s Progress Bar
+    if (operatingMode === 'director') {
+      drawDirectorOverlay(w, h);
+    }
+  }
+
+  function drawTopHud(w) {
+    const env = ENVIRONMENTS[currentEnvKey];
+    const verifiedCount = cells.filter(c => c.verified).length;
+    const eff = subRelaxOn ? 92.0 : 58.0;
+    const ceiling = getGuardrailCeiling();
+
+    const titleMap = {
+      psyche: I18N[lang].hudEnvPsyche,
+      ocean: I18N[lang].hudEnvOcean,
+      biotech: I18N[lang].hudEnvBio
+    };
+
+    ctx.fillStyle = 'rgba(12, 18, 32, 0.9)';
+    ctx.fillRect(0, 0, w, 48);
+    ctx.strokeStyle = '#1e293b';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(0, 48);
+    ctx.lineTo(w, 48);
+    ctx.stroke();
+
+    // Left: Environment Title
+    ctx.fillStyle = '#00e5ff';
+    ctx.font = '700 12px "JetBrains Mono", monospace';
+    ctx.textAlign = 'left';
+    ctx.fillText(titleMap[currentEnvKey], 16, 21);
+
+    // Mode & Timer subline
+    const modeLabel = operatingMode === 'director'
+      ? `DIRECTOR MODE • ${directorTimer.toFixed(1)}s / 30.0s${isRecordingVideo ? ' [REC]' : ''}`
+      : `SANDBOX MODE • CYCLE #${cycleCounter}`;
+    ctx.fillStyle = operatingMode === 'director' ? '#c084fc' : '#94a3b8';
+    ctx.font = '600 11px "JetBrains Mono", monospace';
+    ctx.fillText(modeLabel, 16, 38);
+
+    // Right: Live KPIs (Efficiency, Guardrail Ceiling, Verified X/37)
+    ctx.textAlign = 'right';
+    ctx.fillStyle = '#10b981';
+    ctx.font = '700 12px "JetBrains Mono", monospace';
+    ctx.fillText(`${I18N[lang].hudVerified}: ${verifiedCount}/37`, w - 16, 21);
+
+    ctx.fillStyle = '#cbd5e1';
+    ctx.font = '600 11px "JetBrains Mono", monospace';
+    ctx.fillText(
+      `${I18N[lang].hudEff}: ${eff.toFixed(0)}%  |  ${I18N[lang].hudLimit}: ≤ ${formatMetric(ceiling)}`,
+      w - 16,
+      38
+    );
+  }
+
+  function drawCausalPipeline(w, y, nowSec) {
+    const steps = lang === 'ru'
+      ? ['Rₙ Зондирование', 'Mₙ Синтез', 'Wₙ Воплощение', 'Rₙ₊₁ Верификация']
+      : ['Rₙ Sense', 'Mₙ Synthesize', 'Wₙ Embody', 'Rₙ₊₁ Verify'];
+    const colors = ['#00e5ff', '#a855f7', '#f59e0b', '#10b981'];
+    const activeIdx = simState === 'running' ? Math.floor(nowSec * 3.5) % 4 : (simState === 'completed' ? 3 : 0);
+
+    const pillW = Math.min(138, (w - 70) / 4);
+    const gap = 14;
+    const totalW = pillW * 4 + gap * 3;
+    let startX = (w - totalW) / 2;
+
+    steps.forEach((label, idx) => {
+      const isAct = idx === activeIdx;
+      const col = colors[idx];
+
+      ctx.fillStyle = isAct ? 'rgba(17, 25, 44, 0.96)' : 'rgba(10, 15, 28, 0.75)';
+      ctx.strokeStyle = isAct ? col : '#1e293b';
+      ctx.lineWidth = isAct ? 1.6 : 1;
+
+      roundRect(ctx, startX, y - 12, pillW, 24, 6);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = isAct ? col : '#64748b';
+      ctx.font = `${isAct ? '700' : '600'} 10px "JetBrains Mono", monospace`;
+      ctx.textAlign = 'center';
+      ctx.fillText(label, startX + pillW / 2, y + 3);
+
+      if (idx < 3) {
+        ctx.fillStyle = '#475569';
+        ctx.fillText('→', startX + pillW + gap / 2, y + 3);
+      }
+      startX += pillW + gap;
+    });
+  }
+
+  function drawHexCell(c, nowSec) {
+    const r = c.hexRadius - 2;
+    const isSelected = c.id === selectedCellId && operatingMode === 'sandbox';
+    const isHovered = c.id === hoveredCellId && operatingMode === 'sandbox';
+
+    let fillStyle = 'rgba(14, 22, 40, 0.9)';
+    let strokeStyle = '#334155';
+    let badgeText = 'SNS';
+    let badgeColor = '#00e5ff';
+
+    if (simState === 'idle') {
+      fillStyle = 'rgba(0, 229, 255, 0.08)';
+      strokeStyle = 'rgba(0, 229, 255, 0.45)';
+      badgeText = 'SNS';
+      badgeColor = '#00e5ff';
+    } else if (c.verified) {
+      fillStyle = 'rgba(16, 185, 129, 0.25)';
+      strokeStyle = '#10b981';
+      badgeText = 'OK';
+      badgeColor = '#34d399';
+    } else if (c.clamped) {
+      const pulse = 0.32 + 0.12 * Math.sin(nowSec * 9);
+      fillStyle = `rgba(168, 85, 247, ${pulse.toFixed(2)})`;
+      strokeStyle = '#c084fc';
+      badgeText = 'GRD';
+      badgeColor = '#e9d5ff';
+    } else {
+      const pwrRatio = c.powerKw / 100;
+      fillStyle = `rgba(245, 158, 11, ${(0.18 + pwrRatio * 0.36).toFixed(2)})`;
+      strokeStyle = c.anomalyPulse > 0.1 ? '#f43f5e' : '#f59e0b';
+      badgeText = 'ACT';
+      badgeColor = '#fcd34d';
+    }
+
+    // Draw pointy-top hexagon
+    ctx.beginPath();
+    for (let i = 0; i < 6; i++) {
+      const ang = (Math.PI / 180) * (60 * i - 30);
+      const vx = c.px + r * Math.cos(ang);
+      const vy = c.py + r * Math.sin(ang);
+      if (i === 0) ctx.moveTo(vx, vy);
+      else ctx.lineTo(vx, vy);
+    }
+    ctx.closePath();
+
+    ctx.fillStyle = fillStyle;
+    ctx.fill();
+
+    ctx.lineWidth = isSelected ? 2.6 : (isHovered ? 2.1 : 1.35);
+    ctx.strokeStyle = isSelected ? '#ffffff' : (isHovered ? '#e2e8f0' : strokeStyle);
+    ctx.stroke();
+
+    // Cell ID (top)
+    ctx.fillStyle = 'rgba(241, 245, 249, 0.92)';
+    ctx.font = `700 ${Math.max(8, Math.round(r * 0.31))}px "JetBrains Mono", monospace`;
+    ctx.textAlign = 'center';
+    ctx.fillText(String(c.id).padStart(2, '0'), c.px, c.py - r * 0.25);
+
+    // Status Badge (middle)
+    ctx.fillStyle = badgeColor;
+    ctx.font = `700 ${Math.max(8, Math.round(r * 0.29))}px "JetBrains Mono", monospace`;
+    ctx.fillText(badgeText, c.px, c.py + r * 0.12);
+
+    // Progress bar inside bottom of hex
+    const barW = r * 1.05;
+    const barH = 3;
+    const bx = c.px - barW / 2;
+    const by = c.py + r * 0.34;
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+    ctx.fillRect(bx, by, barW, barH);
+
+    ctx.fillStyle = c.verified ? '#10b981' : (c.clamped ? '#a855f7' : '#00e5ff');
+    ctx.fillRect(bx, by, barW * (c.workAccumulated / 100), barH);
+  }
+
+  function drawFieldVectors(cx, cy, nowSec) {
+    const dashOffset = -(nowSec * 28) % 16;
+    ctx.save();
+    ctx.setLineDash([4, 4]);
+    ctx.lineDashOffset = dashOffset;
+    ctx.lineWidth = 1.3;
+
+    cells.forEach(c => {
+      if (c.ring === 0 || c.verified) return;
+      if (c.id % 2 !== 0) return;
+
+      ctx.strokeStyle = c.clamped ? 'rgba(192, 132, 252, 0.45)' : 'rgba(0, 229, 255, 0.38)';
+      ctx.beginPath();
+      ctx.moveTo(c.px, c.py);
+      ctx.lineTo(c.px + (cx - c.px) * 0.32, c.py + (cy - c.py) * 0.32);
+      ctx.stroke();
+    });
+    ctx.restore();
+  }
+
+  function drawDirectorOverlay(w, h) {
+    // Select subtitle text for current 10s chapter
+    let subText = I18N[lang].subCh1;
+    let chapterTitle = '01 / 03 • ASTEROID 16 PSYCHE';
+    if (directorTimer >= 20.0) {
+      subText = I18N[lang].subCh3;
+      chapterTitle = '03 / 03 • BIOTECH EX VIVO HOMEOSTASIS';
+    } else if (directorTimer >= 10.0) {
+      subText = I18N[lang].subCh2;
+      chapterTitle = '02 / 03 • SEABED GOLD & PLATINUM';
+    }
+
+    const boxH = 112;
+    const boxY = h - boxH - 12;
+    const boxX = 16;
+    const boxW = w - 32;
+
+    ctx.fillStyle = 'rgba(7, 11, 20, 0.92)';
+    ctx.strokeStyle = 'rgba(168, 85, 247, 0.55)';
+    ctx.lineWidth = 1.4;
+    roundRect(ctx, boxX, boxY, boxW, boxH, 12);
+    ctx.fill();
+    ctx.stroke();
+
+    // Chapter tag + timestamp
+    ctx.fillStyle = '#c084fc';
+    ctx.font = '700 10px "JetBrains Mono", monospace';
+    ctx.textAlign = 'left';
+    ctx.fillText(chapterTitle, boxX + 14, boxY + 18);
+
+    ctx.fillStyle = '#94a3b8';
+    ctx.textAlign = 'right';
+    ctx.fillText(`${directorTimer.toFixed(1)}s / 30.0s`, boxX + boxW - 14, boxY + 18);
+
+    // Wrapped Subtitle Text
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = '600 13px "Inter", sans-serif';
+    ctx.textAlign = 'left';
+    wrapCanvasText(ctx, subText, boxX + 14, boxY + 39, boxW - 28, 18);
+
+    // 30-second Progress Bar with Chapter Markers (0:00, 0:10, 0:20, 0:30)
+    const barX = boxX + 14;
+    const barY = boxY + boxH - 16;
+    const barW = boxW - 28;
+    const barH = 6;
+
+    ctx.fillStyle = '#1e293b';
+    roundRect(ctx, barX, barY, barW, barH, 3);
+    ctx.fill();
+
+    const progRatio = Math.min(1, directorTimer / 30.0);
+    const barGrad = ctx.createLinearGradient(barX, 0, barX + barW, 0);
+    barGrad.addColorStop(0, '#00e5ff');
+    barGrad.addColorStop(0.5, '#a855f7');
+    barGrad.addColorStop(1, '#10b981');
+    ctx.fillStyle = barGrad;
+    roundRect(ctx, barX, barY, barW * progRatio, barH, 3);
+    ctx.fill();
+
+    // Chapter dividers at 10s and 20s
+    [1 / 3, 2 / 3].forEach(pos => {
+      ctx.fillStyle = '#070b14';
+      ctx.fillRect(barX + barW * pos - 1, barY - 1, 2, barH + 2);
+    });
+  }
+
+  function roundRect(context, x, y, width, height, radius) {
+    context.beginPath();
+    context.moveTo(x + radius, y);
+    context.lineTo(x + width - radius, y);
+    context.quadraticCurveTo(x + width, y, x + width, y + radius);
+    context.lineTo(x + width, y + height - radius);
+    context.quadraticCurveTo(x + width, y + height, x + width - radius, y + height);
+    context.lineTo(x + radius, y + height);
+    context.quadraticCurveTo(x, y + height, x, y + height - radius);
+    context.lineTo(x, y + radius);
+    context.quadraticCurveTo(x, y, x + radius, y);
+    context.closePath();
+  }
+
+  function wrapCanvasText(context, text, x, y, maxWidth, lineHeight) {
+    const words = text.split(' ');
+    let line = '';
+    let curY = y;
+    for (let n = 0; n < words.length; n++) {
+      const testLine = line + words[n] + ' ';
+      const metrics = context.measureText(testLine);
+      if (metrics.width > maxWidth && n > 0) {
+        context.fillText(line.trim(), x, curY);
+        line = words[n] + ' ';
+        curY += lineHeight;
+      } else {
+        line = testLine;
+      }
+    }
+    context.fillText(line.trim(), x, curY);
+  }
+
+  // ============================================================================
+  // 11. CANVAS HIT-TESTING (HOVER & CLICK SELECTION IN SANDBOX MODE)
+  // ============================================================================
+  function getCellAtPoint(clientX, clientY) {
+    const rect = canvas.getBoundingClientRect();
+    const x = clientX - rect.left;
+    const y = clientY - rect.top;
+
+    let closest = null;
+    let minDist = Infinity;
+    cells.forEach(c => {
+      const d = Math.hypot(x - c.px, y - c.py);
+      if (d < c.hexRadius * 0.92 && d < minDist) {
+        minDist = d;
+        closest = c;
+      }
+    });
+    return closest;
+  }
+
+  canvas.addEventListener('mousemove', (e) => {
+    if (operatingMode === 'director') return;
+    const hit = getCellAtPoint(e.clientX, e.clientY);
+    hoveredCellId = hit ? hit.id : null;
+    canvas.style.cursor = hit ? 'pointer' : 'default';
+  });
+
+  canvas.addEventListener('click', (e) => {
+    if (operatingMode === 'director') return;
+    const hit = getCellAtPoint(e.clientX, e.clientY);
+    if (hit) {
+      selectedCellId = hit.id;
+      updateCellInspector();
+    }
+  });
+
+  // ============================================================================
+  // 12. LANGUAGE SWITCHER, MODAL & TOAST HELPERS
+  // ============================================================================
+  function setLanguage(newLang) {
+    lang = newLang;
+    document.getElementById('langRu').className = lang === 'ru'
+      ? 'font-mono-tech text-xs font-bold px-2.5 py-1.5 rounded-md bg-cyan-400 text-slate-950 transition'
+      : 'font-mono-tech text-xs font-bold px-2.5 py-1.5 rounded-md text-slate-400 hover:text-white transition';
+    document.getElementById('langEn').className = lang === 'en'
+      ? 'font-mono-tech text-xs font-bold px-2.5 py-1.5 rounded-md bg-cyan-400 text-slate-950 transition'
+      : 'font-mono-tech text-xs font-bold px-2.5 py-1.5 rounded-md text-slate-400 hover:text-white transition';
+
+    document.querySelectorAll('[data-i18n]').forEach(el => {
+      const k = el.getAttribute('data-i18n');
+      if (I18N[lang][k]) {
+        el.textContent = I18N[lang][k];
+      }
+    });
+
+    document.getElementById('guideContentRu').classList.toggle('hidden', lang !== 'ru');
+    document.getElementById('guideContentEn').classList.toggle('hidden', lang !== 'en');
+
+    updateLeftPanelLabels();
+    updateModeButtonsUI();
+    syncPlayPauseButton();
+    updateCellInspector();
+    updateLogLanguage();
+  }
+
+  function toggleGuideModal(open) {
+    document.getElementById('guideModal').classList.toggle('hidden', !open);
+  }
+
+  function showToast(msg) {
+    document.getElementById('toastMessage').textContent = msg;
+    document.getElementById('toastBanner').classList.remove('hidden');
+  }
+
+  function hideToast() {
+    document.getElementById('toastBanner').classList.add('hidden');
+  }
+
+  // ============================================================================
+  // 13. MAIN ANIMATION LOOP
+  // ============================================================================
+  function mainLoop(timestamp) {
+    if (!lastFrameTime) lastFrameTime = timestamp;
+    const dt = Math.min(0.08, (timestamp - lastFrameTime) / 1000);
+    lastFrameTime = timestamp;
+
+    if (operatingMode === 'director') {
+      stepDirectorTimeline(dt);
+    }
+
+    updatePhysics(dt);
+    updateCellInspector();
+    renderCanvas(timestamp / 1000);
+
+    requestAnimationFrame(mainLoop);
+  }
+
+  window.addEventListener('resize', resizeCanvas);
+
+  window.onload = () => {
+    resizeCanvas();
+    selectEnvironment('psyche', false);
+    requestAnimationFrame(mainLoop);
+  };
+</script>
+</body>
+</html>
